@@ -1,0 +1,90 @@
+/************************************
+ * Figure 2 simulation for the Quantitative Plant Biology review
+ *
+ * WF model with hermaphroditic individuals and tree-sequence recording.
+ *
+ * Scenario A (OFFSET = 0):
+ *   Constant outcrossing-like mating, implemented as a very low selfing rate
+ *   (s = 0.001) for the full simulation.
+ *
+ * Scenario B (OFFSET = 20000):
+ *   Very low selfing (s = 0.001) until the final OFFSET generations,
+ *   then high selfing (s = 0.95) for the last OFFSET generations.
+ *
+ * Note:
+ *   OFFSET denotes the duration of recent high selfing before sampling.
+ *   In a 60,000-generation simulation, OFFSET = 20,000 means that
+ *   high selfing begins at generation 40,001 and continues until sampling.
+ ************************************/
+
+initialize() {
+    initializeSLiMModelType("WF");
+    initializeSLiMOptions();
+    initializeTreeSeq();
+
+    /* Genome */
+    defineConstant("L", 1e6 - 1);     // 1 Mb
+    defineConstant("MU", 0.0);        // no forward-time mutation
+    initializeMutationRate(MU);
+    initializeMutationType("m1", 0.5, "f", 0.0);
+    m1.convertToSubstitution = T;
+    initializeGenomicElementType("g1", m1, 1.0);
+    initializeGenomicElement(g1, 0, L);
+
+    /* Recombination rate (can be overridden via -d RECR=...) */
+    if (!exists("RECR")) defineConstant("RECR", 5e-8);
+    initializeRecombinationRate(RECR);
+
+    /* Demography and run length */
+    if (!exists("N"))      defineConstant("N", 10000);
+    if (!exists("TOTGEN")) defineConstant("TOTGEN", 60000);
+
+    /* Command-line parameters */
+    if (!exists("OFFSET")) defineConstant("OFFSET", 0);
+    if (!exists("REP"))    defineConstant("REP", 1);
+
+    /* Selfing rates */
+    defineConstant("SELF_LOW",  0.001);
+    defineConstant("SELF_HIGH", 0.95);
+
+    /* First generation with high selfing */
+    defineConstant("TRANSITION_START", TOTGEN - OFFSET + 1);
+
+    defineGlobal("LOG_DONE", F);
+}
+
+1 early() {
+    sim.addSubpop("p1", N);
+    p1.setSelfingRate(SELF_LOW);
+
+    if (OFFSET == 0) {
+        catn("Start: constant low selfing / outcrossing-like regime (s=" + SELF_LOW + ")" +
+             "; RECR=" + RECR + "; N=" + N + "; TOTGEN=" + TOTGEN);
+    } else {
+        catn("Start: SELF_LOW=" + SELF_LOW +
+             "; switching to SELF_HIGH=" + SELF_HIGH +
+             " for the final " + OFFSET + " generations" +
+             "; RECR=" + RECR + "; N=" + N + "; TOTGEN=" + TOTGEN);
+    }
+}
+
+early() {
+    if (OFFSET > 0 & !LOG_DONE & sim.cycle == TRANSITION_START) {
+        p1.setSelfingRate(SELF_HIGH);
+        catn(">> Switching to SELF_HIGH=" + SELF_HIGH + " at generation " + sim.cycle);
+        LOG_DONE = T;
+    }
+}
+
+TOTGEN late() {
+    fn = "Self_off" + OFFSET +
+         "_self" + SELF_LOW + "-" + SELF_HIGH +
+         "_r" + RECR +
+         "_N" + N +
+         "_rep" + REP +
+         ".trees";
+
+    sim.treeSeqOutput(fn);
+    catn("Finished run -> " + fn);
+    sim.simulationFinished();
+}

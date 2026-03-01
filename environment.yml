@@ -1,0 +1,13 @@
+name: life-history-traits-review-qpb
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - python=3.11
+  - slim
+  - numpy
+  - matplotlib
+  - tskit
+  - pyslim
+  - msprime
